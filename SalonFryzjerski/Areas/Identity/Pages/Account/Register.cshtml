@@ -1,0 +1,49 @@
+@page
+@model SalonFryzjerski.Areas.Identity.Pages.Account.RegisterModel
+
+@{
+    ViewData["Title"] = "Rejestracja";
+}
+
+<div class="row justify-content-center my-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4 p-md-5">
+                <h1 class="h3 fw-bold mb-1">Rejestracja</h1>
+                <p class="text-muted small mb-4">Za³ó¿ konto, aby wygodnie rezerwowaæ wizyty w salonie.</p>
+
+                <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+                    <div class="form-floating mb-3">
+                        <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+                        <label asp-for="Input.Email">Adres e-mail</label>
+                        <span asp-validation-for="Input.Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-floating mb-3">
+                        <input asp-for="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="Has³o" />
+                        <label asp-for="Input.Password">Has³o</label>
+                        <span asp-validation-for="Input.Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-floating mb-4">
+                        <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="PotwierdŸ has³o" />
+                        <label asp-for="Input.ConfirmPassword">PotwierdŸ has³o</label>
+                        <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
+                    </div>
+
+                    <button id="registerSubmit" type="submit" class="w-100 btn btn-lg btn-primary mb-3">Zarejestruj siê</button>
+
+                    <div class="small text-center">
+                        <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Masz ju¿ konto? Zaloguj siê</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
