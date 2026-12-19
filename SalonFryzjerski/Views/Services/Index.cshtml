@@ -1,0 +1,27 @@
+@model IEnumerable<SalonFryzjerski.Models.Service>
+
+@{
+    ViewData["Title"] = "Us³ugi";
+}
+
+<h1 class="mb-4">Us³ugi fryzjerskie</h1>
+
+<div class="row row-cols-1 row-cols-md-3 g-4">
+    @foreach (var service in Model)
+    {
+        var freeSlots = service.AvailableSlots.Count(s => !s.IsBooked && s.Date >= DateTime.Now);
+        <div class="col">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">@service.Name</h5>
+                    <p class="card-text text-muted">@service.Description</p>
+                    <p class="fw-bold mt-auto">@service.Price.ToString("0.00") z³</p>
+                    <p class="small text-secondary mb-3">Wolne terminy: @freeSlots</p>
+                    <a asp-controller="Reservations" asp-action="Create" asp-route-serviceId="@service.Id" class="btn btn-primary">
+                        Zarezerwuj
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
