@@ -1,0 +1,74 @@
+@model IEnumerable<SalonFryzjerski.Models.Reservation>
+
+    @{
+    ViewData["Title"] = "Moje rezerwacje";
+    }
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Moje rezerwacje</h1>
+        <a asp-action="Create" class="btn btn-primary">Nowa rezerwacja</a>
+    </div>
+
+    @if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+    @if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+    @if (!Model.Any())
+{
+    <div class="alert alert-info">Nie masz jeszcze ¿adnych rezerwacji.</div>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Us³uga</th>
+                <th>Termin</th>
+                <th>Cena</th>
+                <th>Status</th>
+                <th class="text-end">Akcje</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                var badgeClass = item.Status switch
+                {
+                    "Approved" => "bg-success",
+                    "Cancelled" => "bg-secondary",
+                    _ => "bg-warning text-dark"
+                };
+
+                var statusLabel = item.Status switch
+                {
+                    "Approved" => "Potwierdzona",
+                    "Cancelled" => "Anulowana",
+                    _ => "Oczekuj¹ca"
+                };
+
+            <tr>
+                <td>@item.Service.Name</td>
+                <td>@item.Date.ToString("dd.MM.yyyy HH:mm")</td>
+                <td>@item.Service.Price.ToString("0.00") z³</td>
+                <td><span class="badge @badgeClass">@statusLabel</span></td>
+                <td class="text-end">
+                    @if (item.Status != "Cancelled")
+                        {
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary me-1">Zmieñ termin</a>
+                    <form asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline"
+                          onsubmit="return confirm('Na pewno anulowaæ tê rezerwacjê?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Anuluj</button>
+                    </form>
+                        }
+                </td>
+            </tr>
+            }
+        </tbody>
+    </table>
+}

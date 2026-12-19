@@ -1,0 +1,21 @@
+@model SalonFryzjerski.Models.Reservation
+
+@{
+    ViewData["Title"] = "Zmiana terminu";
+}
+
+<h1 class="mb-4">Zmieñ termin rezerwacji</h1>
+
+<p class="text-muted">Us³uga: <strong>@Model.Service.Name</strong> (obecny termin: @Model.Date.ToString("dd.MM.yyyy HH:mm"))</p>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="col-md-6">
+    @Html.AntiForgeryToken()
+
+    <div class="mb-3">
+        <label for="newSlotId" class="form-label">Nowy termin</label>
+        <select id="newSlotId" name="newSlotId" asp-items="ViewBag.Slots" class="form-select"></select>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Zapisz zmianê</button>
+    <a asp-action="Index" class="btn btn-secondary ms-2">Anuluj</a>
+</form>

@@ -1,0 +1,67 @@
+@{
+    ViewData["Title"] = "Nowa rezerwacja";
+    var selectedServiceId = (int)ViewBag.SelectedServiceId;
+}
+
+<h1 class="mb-4">Zarezerwuj wizytê</h1>
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+<form asp-action="Create" method="post" id="reservationForm" class="col-md-6">
+    @Html.AntiForgeryToken()
+
+    <div class="mb-3">
+        <label for="serviceSelect" class="form-label">Us³uga</label>
+        <select id="serviceSelect" name="serviceId" asp-items="ViewBag.Services" class="form-select"></select>
+    </div>
+
+    <div class="mb-3">
+        <label for="slotSelect" class="form-label">Dostêpny termin</label>
+        <select id="slotSelect" name="slotId" class="form-select" required></select>
+        <div id="slotHint" class="form-text text-danger d-none">Brak wolnych terminów dla tej us³ugi.</div>
+    </div>
+
+    <button type="submit" id="submitBtn" class="btn btn-primary">Zarezerwuj</button>
+    <a asp-controller="Services" asp-action="Index" class="btn btn-secondary ms-2">Wróæ do us³ug</a>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            const serviceSelect = document.getElementById("serviceSelect");
+            const slotSelect = document.getElementById("slotSelect");
+            const slotHint = document.getElementById("slotHint");
+            const submitBtn = document.getElementById("submitBtn");
+
+            async function loadSlots(serviceId) {
+                slotSelect.innerHTML = '<option value="">£adowanie terminów...</option>';
+                slotSelect.disabled = true;
+                submitBtn.disabled = true;
+                slotHint.classList.add("d-none");
+
+                const res = await fetch(`@Url.Action("GetAvailableSlots", "Reservations")?serviceId=${serviceId}`);
+                const slots = await res.json();
+
+                slotSelect.innerHTML = "";
+                if (!slots.length) {
+                    slotSelect.innerHTML = '<option value="">Brak terminów</option>';
+                    slotHint.classList.remove("d-none");
+                    return;
+                }
+
+                for (const s of slots) {
+                    const opt = document.createElement("option");
+                    opt.value = s.id;
+                    opt.textContent = s.label;
+                    slotSelect.appendChild(opt);
+                }
+
+                slotSelect.disabled = false;
+                submitBtn.disabled = false;
+            }
+
+            serviceSelect.addEventListener("change", () => loadSlots(serviceSelect.value));
+            loadSlots(@selectedServiceId);
+        })();
+    </script>
+}
