@@ -85,9 +85,9 @@
 
                 <tr>
                     <td>@(r.User?.FullName ?? r.User?.Email ?? r.UserId)</td>
-                    <td>@r.Service.Name</td>
+                    <td>@(r.Service?.Name ?? "-")</td>
                     <td>@r.Date.ToString("dd.MM.yyyy HH:mm")</td>
-                    <td>@r.Service.Price.ToString("0.00") z³</td>
+                    <td>@((r.Service?.Price ?? 0m).ToString("0.00")) z³</td>
                     <td><span class="badge @badgeClass">@statusLabel</span></td>
                     <td class="text-end text-nowrap">
                         <form asp-action="SetStatus" method="post" class="d-inline">
