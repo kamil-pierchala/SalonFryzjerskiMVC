@@ -77,12 +77,19 @@
             <tbody>
                 @foreach (var r in Model)
             {
+                var (statusLabel, badgeClass) = r.Status switch
+                {
+                    "Approved" => ("Potwierdzona", "bg-success"),
+                    "Cancelled" => ("Anulowana", "bg-secondary"),
+                    _ => ("Oczekuj¹ca", "bg-warning text-dark")
+                };
+
                 <tr>
                     <td>@(r.User.FullName ?? r.User.Email)</td>
                     <td>@r.Service.Name</td>
                     <td>@r.Date.ToString("dd.MM.yyyy HH:mm")</td>
                     <td>@r.Service.Price.ToString("0.00") z³</td>
-                    <td><strong>@r.Status</strong></td>
+                    <td><span class="badge @badgeClass">@statusLabel</span></td>
                     <td class="text-end">
                         <form asp-action="SetStatus" method="post" class="d-inline">
                             @Html.AntiForgeryToken()
@@ -163,9 +170,9 @@
             </thead>
             <tbody>
                 @foreach (var s in services)
-    {
-        var freeSlots = s.AvailableSlots.Count(x => !x.IsBooked && x.Date >= DateTime.Now);
-        var editFormId = $"edit-service-{s.Id}";
+            {
+                var freeSlots = s.AvailableSlots.Count(x => !x.IsBooked && x.Date >= DateTime.Now);
+                var editFormId = $"edit-service-{s.Id}";
                 <tr>
                     <td>
                         <input type="text" name="name" value="@s.Name" form="@editFormId" class="form-control form-control-sm" required />
@@ -193,8 +200,7 @@
                         </form>
                     </td>
                 </tr>
-    }
+            }
             </tbody>
-
         </table>
     </div>
