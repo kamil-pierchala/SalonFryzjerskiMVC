@@ -26,7 +26,7 @@ public class AdminController : Controller
             .ToListAsync();
 
         var services = await _context.Services
-            .Include(s => s.AvailableSlots)
+            .Include(s => s.Reservations)
             .OrderBy(s => s.Name)
             .ToListAsync();
 
@@ -55,64 +55,28 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-
         var reservation = await _context.Reservations.FirstOrDefaultAsync(r => r.Id == id);
         if (reservation is null)
             return NotFound();
 
-        reservation.Status = status;
-
-        var slot = await _context.AvailableSlots
-            .FirstOrDefaultAsync(s => s.ServiceId == reservation.ServiceId && s.Date == reservation.Date);
-
-        if (slot is not null)
+        if (status != "Cancelled")
         {
-            slot.IsBooked = status != "Cancelled";
+            var conflict = await _context.Reservations.AnyAsync(r =>
+                r.Id != reservation.Id &&
+                r.Status != "Cancelled" &&
+                r.Date == reservation.Date);
+
+            if (conflict)
+            {
+                TempData["Error"] = "Na ten termin istnieje ju¿ inna aktywna rezerwacja.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
+        reservation.Status = status;
         await _context.SaveChangesAsync();
-        await transaction.CommitAsync();
 
         TempData["Success"] = "Status rezerwacji zosta³ zaktualizowany.";
-        return RedirectToAction(nameof(Index));
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddSlot(int serviceId, DateTime date)
-    {
-        var serviceExists = await _context.Services.AnyAsync(s => s.Id == serviceId);
-        if (!serviceExists)
-        {
-            TempData["Error"] = "Wybrana us³uga nie istnieje.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        if (date <= DateTime.Now)
-        {
-            TempData["Error"] = "Termin musi byæ w przysz³oœci.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        var duplicate = await _context.AvailableSlots
-            .AnyAsync(s => s.ServiceId == serviceId && s.Date == date);
-
-        if (duplicate)
-        {
-            TempData["Error"] = "Taki termin ju¿ istnieje dla tej us³ugi.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        _context.AvailableSlots.Add(new AvailableSlot
-        {
-            ServiceId = serviceId,
-            Date = date,
-            IsBooked = false
-        });
-        await _context.SaveChangesAsync();
-
-        TempData["Success"] = "Dodano nowy wolny termin.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -168,7 +132,6 @@ public class AdminController : Controller
     {
         var service = await _context.Services
             .Include(s => s.Reservations)
-            .Include(s => s.AvailableSlots)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (service is null)
@@ -180,7 +143,10 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        _context.AvailableSlots.RemoveRange(service.AvailableSlots);
+        var slots = await _context.AvailableSlots.Where(s => s.ServiceId == id).ToListAsync();
+        if (slots.Count > 0)
+            _context.AvailableSlots.RemoveRange(slots);
+
         _context.Services.Remove(service);
         await _context.SaveChangesAsync();
 

@@ -2,20 +2,116 @@
 
 @{
     ViewData["Title"] = "Zmiana terminu";
+    var today = DateTime.Today.ToString("yyyy-MM-dd");
+    var initialDate = Model.Date >= DateTime.Now
+        ? Model.Date.ToString("yyyy-MM-dd")
+        : DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
+    var initialDateTime = Model.Date.ToString("yyyy-MM-ddTHH:mm");
 }
 
 <h1 class="mb-4">Zmieñ termin rezerwacji</h1>
 
-<p class="text-muted">Us³uga: <strong>@Model.Service.Name</strong> (obecny termin: @Model.Date.ToString("dd.MM.yyyy HH:mm"))</p>
+<p class="text-muted">
+    Us³uga: <strong>@Model.Service.Name</strong>
+    (obecny termin: @Model.Date.ToString("dd.MM.yyyy HH:mm"))
+</p>
 
-<form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="col-md-6">
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" id="editReservationForm" class="col-md-7">
     @Html.AntiForgeryToken()
 
     <div class="mb-3">
-        <label for="newSlotId" class="form-label">Nowy termin</label>
-        <select id="newSlotId" name="newSlotId" asp-items="ViewBag.Slots" class="form-select"></select>
+        <label for="editDatePicker" class="form-label">Nowy dzieñ (kalendarz)</label>
+        <input type="date" id="editDatePicker" class="form-control" min="@today" value="@initialDate" />
+        <div class="form-text">Salon czynny w godzinach 9:00–17:00.</div>
     </div>
 
-    <button type="submit" class="btn btn-primary">Zapisz zmianê</button>
+    <div class="mb-3">
+        <label class="form-label d-block">Nowa godzina</label>
+        <input type="hidden" name="selectedDateTime" id="selectedDateTimeInput" value="@initialDateTime" required />
+        <div id="editSlotsContainer" class="d-flex flex-wrap gap-2"></div>
+        <div id="editSlotHint" class="form-text text-danger d-none">Brak wolnych godzin w wybranym dniu.</div>
+    </div>
+
+    <button type="submit" id="saveEditBtn" class="btn btn-primary" disabled>Zapisz zmianê</button>
     <a asp-action="Index" class="btn btn-secondary ms-2">Anuluj</a>
 </form>
+
+@section Scripts {
+    <script>
+        (function () {
+            const datePicker = document.getElementById("editDatePicker");
+            const slotsContainer = document.getElementById("editSlotsContainer");
+            const selectedDateTimeInput = document.getElementById("selectedDateTimeInput");
+            const slotHint = document.getElementById("editSlotHint");
+            const saveBtn = document.getElementById("saveEditBtn");
+
+            const slotsUrl = '@Url.Action("GetAvailableSlots", "Reservations")';
+            const serviceId = @Model.ServiceId;
+            const currentDateTime = "@initialDateTime";
+
+            function resetSlots(message, showError = false) {
+                selectedDateTimeInput.value = "";
+                saveBtn.disabled = true;
+                slotsContainer.innerHTML = `<span class="text-muted small">${message}</span>`;
+                slotHint.classList.toggle("d-none", !showError);
+            }
+
+            async function loadSlots() {
+                const date = datePicker.value;
+                if (!date) {
+                    resetSlots("Wybierz datê z kalendarza.", false);
+                    return;
+                }
+
+                resetSlots("£adowanie godzin...", false);
+
+                const res = await fetch(`${slotsUrl}?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(date)}`);
+                if (!res.ok) {
+                    resetSlots(`B³¹d pobierania godzin (${res.status})`, true);
+                    return;
+                }
+
+                const slots = await res.json();
+                slotsContainer.innerHTML = "";
+
+                if (!Array.isArray(slots) || !slots.length) {
+                    resetSlots("Brak wolnych godzin w tym dniu", true);
+                    return;
+                }
+
+                let preselectedBtn = null;
+
+                slots.forEach((s, index) => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "btn btn-outline-primary slot-btn";
+                    btn.textContent = s.time;
+
+                    btn.addEventListener("click", () => {
+                        slotsContainer.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+                        btn.classList.add("active");
+                        selectedDateTimeInput.value = s.dateTime;
+                        saveBtn.disabled = false;
+                    });
+
+                    slotsContainer.appendChild(btn);
+
+                    if (s.dateTime === currentDateTime) {
+                        preselectedBtn = btn;
+                    } else if (!preselectedBtn && index === 0) {
+                        preselectedBtn = btn;
+                    }
+                });
+
+                if (preselectedBtn) {
+                    preselectedBtn.click();
+                }
+            }
+
+            datePicker.addEventListener("change", loadSlots);
+            loadSlots();
+        })();
+    </script>
+}

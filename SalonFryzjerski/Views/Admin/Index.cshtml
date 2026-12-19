@@ -4,7 +4,6 @@
     @{
     ViewData["Title"] = "Panel administratora";
     var services = ViewBag.Services as List<Service> ?? new List<Service>();
-    var defaultSlotDate = DateTime.Now.AddDays(1).ToString("yyyy-MM-ddTHH:mm");
     }
 
     <h1 class="mb-4">Panel administratora</h1>
@@ -85,12 +84,12 @@
                 };
 
                 <tr>
-                    <td>@(r.User.FullName ?? r.User.Email)</td>
+                    <td>@(r.User?.FullName ?? r.User?.Email ?? r.UserId)</td>
                     <td>@r.Service.Name</td>
                     <td>@r.Date.ToString("dd.MM.yyyy HH:mm")</td>
                     <td>@r.Service.Price.ToString("0.00") z³</td>
                     <td><span class="badge @badgeClass">@statusLabel</span></td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
                         <form asp-action="SetStatus" method="post" class="d-inline">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@r.Id" />
@@ -112,27 +111,7 @@
 
     <div class="row g-4 mb-5">
         <div class="col-md-6">
-            <div class="card">
-                <div class="card-header fw-bold">Dodaj wolny termin</div>
-                <div class="card-body">
-                    <form asp-action="AddSlot" method="post">
-                        @Html.AntiForgeryToken()
-                        <div class="mb-3">
-                            <label class="form-label">Us³uga</label>
-                            <select name="serviceId" asp-items="ViewBag.ServiceSelect" class="form-select"></select>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Data i godzina</label>
-                            <input type="datetime-local" name="date" value="@defaultSlotDate" class="form-control" required />
-                        </div>
-                        <button type="submit" class="btn btn-primary">Dodaj termin</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="card">
+            <div class="card h-100">
                 <div class="card-header fw-bold">Nowa us³uga</div>
                 <div class="card-body">
                     <form asp-action="CreateService" method="post">
@@ -154,6 +133,16 @@
                 </div>
             </div>
         </div>
+
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header fw-bold">Harmonogram godzin</div>
+                <div class="card-body">
+                    <p class="mb-2">Godziny wizyt s¹ generowane dynamicznie w godzinach <strong>9:00–17:00</strong> (ostatni termin o 16:00).</p>
+                    <p class="text-muted small mb-0">Zajête lub anulowane godziny wynikaj¹ bezpoœrednio z tabeli rezerwacji, wiêc nie trzeba rêcznie dok³adaæ slotów.</p>
+                </div>
+            </div>
+        </div>
     </div>
 
     <h2 class="h4 mb-3">Zarz¹dzanie us³ugami</h2>
@@ -164,14 +153,14 @@
                     <th>Nazwa</th>
                     <th>Opis</th>
                     <th>Cena (z³)</th>
-                    <th>Wolne sloty</th>
+                    <th>Aktywne rezerwacje</th>
                     <th class="text-end">Akcje</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var s in services)
             {
-                var freeSlots = s.AvailableSlots.Count(x => !x.IsBooked && x.Date >= DateTime.Now);
+                var activeReservations = s.Reservations.Count(r => r.Status != "Cancelled");
                 var editFormId = $"edit-service-{s.Id}";
                 <tr>
                     <td>
@@ -185,7 +174,7 @@
                                value="@s.Price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
                                class="form-control form-control-sm" required />
                     </td>
-                    <td>@freeSlots</td>
+                    <td>@activeReservations</td>
                     <td class="text-end text-nowrap">
                         <form id="@editFormId" asp-action="EditService" method="post" class="d-inline">
                             @Html.AntiForgeryToken()
