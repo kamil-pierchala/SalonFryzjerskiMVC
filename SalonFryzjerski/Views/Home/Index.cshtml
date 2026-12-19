@@ -1,8 +1,71 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Strona główna";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<section class="p-4 p-md-5 mb-4 bg-white border rounded-4 shadow-sm">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <span class="badge bg-primary-subtle text-primary mb-3">Rezerwacje online 24/7</span>
+            <h1 class="display-5 fw-bold mb-3">Zadbaj o styl w naszym salonie fryzjerskim</h1>
+            <p class="lead text-muted mb-4">
+                Wybierz usługę, sprawdź wolne terminy i zarezerwuj wizytę bez dzwonienia.
+                W każdej chwili możesz też zmienić godzinę lub anulować rezerwację.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="Services" asp-action="Index" class="btn btn-primary btn-lg">Przeglądaj usługi</a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                <a asp-controller="Reservations" asp-action="Index" class="btn btn-outline-primary btn-lg">Moje rezerwacje</a>
+                }
+                else
+                {
+                <a asp-area="Identity" asp-page="/Account/Register" class="btn btn-outline-primary btn-lg">Załóż konto</a>
+                }
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 bg-light">
+                <div class="card-body">
+                    <div class="small text-muted text-uppercase fw-semibold mb-2">Jak to działa</div>
+                    <ol class="ps-3 mb-0 small text-muted">
+                        <li class="mb-2">Wybierasz usługę i sprawdzasz wolne sloty.</li>
+                        <li class="mb-2">Rezerwujesz termin na swoim koncie.</li>
+                        <li>Salon potwierdza wizytę w panelu admina.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">Usługi i cennik</h2>
+                <p class="text-muted mb-0">
+                    Strzyżenie męskie, trymowanie brody oraz pakiety combo z podglądem wolnych terminów.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">Zarządzanie wizytami</h2>
+                <p class="text-muted mb-0">
+                    Pełna kontrola nad rezerwacjami: statusy oczekująca, potwierdzona oraz anulowana.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">Godziny otwarcia</h2>
+                <p class="text-muted mb-1">Pon–Pt: 9:00 – 19:00</p>
+                <p class="text-muted mb-0">Sob: 9:00 – 15:00</p>
+            </div>
+        </div>
+    </div>
 </div>
