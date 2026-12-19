@@ -57,21 +57,43 @@ public static class DbInitializer
 
 			context.Services.AddRange(haircut, beard, combo);
 			await context.SaveChangesAsync();
+		}
 
-			var baseDay = DateTime.Today.AddDays(1);
-			var slots = new List<AvailableSlot>();
-			foreach (var service in new[] { haircut, beard, combo })
+		if (!await context.AvailableSlots.AnyAsync())
+		{
+			var allServices = await context.Services.ToListAsync();
+			var haircut = allServices.First(s => s.Name.Contains("Strzy¿enie"));
+			var beard = allServices.First(s => s.Name.Contains("Trymowanie"));
+			var combo = allServices.First(s => s.Name.Contains("Combo"));
+
+			var d1 = DateTime.Today.AddDays(1);
+			var d2 = DateTime.Today.AddDays(2);
+			var d3 = DateTime.Today.AddDays(3);
+			var d4 = DateTime.Today.AddDays(4);
+			var d7 = DateTime.Today.AddDays(7);
+
+			var slots = new List<AvailableSlot>
 			{
-				for (int hour = 10; hour <= 15; hour += 2)
-				{
-					slots.Add(new AvailableSlot
-					{
-						ServiceId = service.Id,
-						Date = baseDay.AddHours(hour),
-						IsBooked = false
-					});
-				}
-			}
+				new() { ServiceId = haircut.Id, Date = d1.AddHours(10).AddMinutes(30), IsBooked = false },
+				new() { ServiceId = haircut.Id, Date = d1.AddHours(15), IsBooked = false },
+				new() { ServiceId = haircut.Id, Date = d2.AddHours(11), IsBooked = false },
+				new() { ServiceId = haircut.Id, Date = d2.AddHours(16).AddMinutes(30), IsBooked = false },
+				new() { ServiceId = haircut.Id, Date = d4.AddHours(9).AddMinutes(30), IsBooked = false },
+				new() { ServiceId = haircut.Id, Date = d7.AddHours(13), IsBooked = false },
+
+				new() { ServiceId = beard.Id, Date = d1.AddHours(12), IsBooked = false },
+				new() { ServiceId = beard.Id, Date = d2.AddHours(14), IsBooked = false },
+				new() { ServiceId = beard.Id, Date = d3.AddHours(10), IsBooked = false },
+				new() { ServiceId = beard.Id, Date = d3.AddHours(17), IsBooked = false },
+				new() { ServiceId = beard.Id, Date = d7.AddHours(11).AddMinutes(30), IsBooked = false },
+
+				new() { ServiceId = combo.Id, Date = d1.AddHours(13), IsBooked = false },
+				new() { ServiceId = combo.Id, Date = d2.AddHours(9).AddMinutes(30), IsBooked = false },
+				new() { ServiceId = combo.Id, Date = d3.AddHours(14).AddMinutes(30), IsBooked = false },
+				new() { ServiceId = combo.Id, Date = d4.AddHours(16), IsBooked = false },
+				new() { ServiceId = combo.Id, Date = d7.AddHours(15).AddMinutes(30), IsBooked = false }
+			};
+
 			context.AvailableSlots.AddRange(slots);
 			await context.SaveChangesAsync();
 		}

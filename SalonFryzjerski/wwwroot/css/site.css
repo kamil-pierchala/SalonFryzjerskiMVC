@@ -170,3 +170,16 @@ h1, .h1 {
     border-top: 1px solid var(--salon-border) !important;
     line-height: 52px;
 }
+
+#slotsContainer .slot-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 84px;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    border-radius: 0.5rem;
+}

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,9 @@ namespace SalonFryzjerski.Controllers;
 [Authorize]
 public class ReservationsController : Controller
 {
+    private const int OpenHour = 9;
+    private const int LastSlotHour = 16; // 16:00 -> wizyta do 17:00
+
     private readonly ApplicationDbContext _context;
 
     public ReservationsController(ApplicationDbContext context)
@@ -32,19 +36,44 @@ public class ReservationsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAvailableSlots(int serviceId, int? includeSlotId = null)
+    public async Task<IActionResult> GetAvailableSlots(int serviceId, string date)
     {
+        if (string.IsNullOrWhiteSpace(date) ||
+            !DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate))
+        {
+            return BadRequest("Nieprawid³owy format daty.");
+        }
+
+        var dayStart = parsedDate.Date;
+        if (dayStart < DateTime.Today)
+            return Json(Array.Empty<object>());
+
+        var dayEnd = dayStart.AddDays(1);
         var now = DateTime.Now;
 
-        var slots = await _context.AvailableSlots
-            .Where(s => s.ServiceId == serviceId && ((!s.IsBooked && s.Date >= now) || (includeSlotId.HasValue && s.Id == includeSlotId.Value)))
-            .OrderBy(s => s.Date)
-            .Select(s => new
-            {
-                s.Id,
-                label = s.Date.ToString("dd.MM.yyyy HH:mm")
-            })
+        var bookedDates = await _context.Reservations
+            .Where(r => r.Status != "Cancelled" && r.Date >= dayStart && r.Date < dayEnd)
+            .Select(r => r.Date)
             .ToListAsync();
+
+        var bookedSet = bookedDates.ToHashSet();
+
+        var slots = new List<object>();
+        for (int hour = OpenHour; hour <= LastSlotHour; hour++)
+        {
+            var slotDate = dayStart.AddHours(hour);
+            if (slotDate <= now)
+                continue;
+
+            if (bookedSet.Contains(slotDate))
+                continue;
+
+            slots.Add(new
+            {
+                dateTime = slotDate.ToString("yyyy-MM-ddTHH:mm"),
+                time = slotDate.ToString("HH:mm")
+            });
+        }
 
         return Json(slots);
     }
@@ -70,19 +99,36 @@ public class ReservationsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(int serviceId, int slotId)
+    public async Task<IActionResult> Create(int serviceId, DateTime selectedDateTime)
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId) || !await _context.Users.AnyAsync(u => u.Id == userId))
+        {
+            return Challenge();
+        }
+
+        var serviceExists = await _context.Services.AnyAsync(s => s.Id == serviceId);
+        if (!serviceExists)
+        {
+            ModelState.AddModelError(string.Empty, "Wybrana us³uga nie istnieje.");
+        }
+
+        if (selectedDateTime <= DateTime.Now ||
+            selectedDateTime.Hour < OpenHour ||
+            selectedDateTime.Hour > LastSlotHour ||
+            selectedDateTime.Minute != 0)
+        {
+            ModelState.AddModelError(string.Empty, "Wybrana godzina jest poza godzinami otwarcia salonu (9:00–17:00) lub ju¿ minê³a.");
+        }
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        var slot = await _context.AvailableSlots
-            .Include(s => s.Service)
-            .FirstOrDefaultAsync(s => s.Id == slotId && s.ServiceId == serviceId);
+        var isTaken = await _context.Reservations
+            .AnyAsync(r => r.Status != "Cancelled" && r.Date == selectedDateTime);
 
-        if (slot is null || slot.IsBooked || slot.Date < DateTime.Now)
+        if (isTaken)
         {
-            ModelState.AddModelError(string.Empty, "Wybrany termin jest ju¿ niedostêpny.");
+            ModelState.AddModelError(string.Empty, "Wybrany termin zosta³ ju¿ zarezerwowany.");
         }
 
         if (!ModelState.IsValid)
@@ -93,13 +139,11 @@ public class ReservationsController : Controller
             return View();
         }
 
-        slot!.IsBooked = true;
-
         var reservation = new Reservation
         {
             UserId = userId,
             ServiceId = serviceId,
-            Date = slot.Date,
+            Date = selectedDateTime,
             Status = "Pending"
         };
 
@@ -130,27 +174,12 @@ public class ReservationsController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var currentSlot = await _context.AvailableSlots
-            .FirstOrDefaultAsync(s => s.ServiceId == reservation.ServiceId && s.Date == reservation.Date);
-
-        var slots = await _context.AvailableSlots
-            .Where(s => s.ServiceId == reservation.ServiceId && ((!s.IsBooked && s.Date >= DateTime.Now) || (currentSlot != null && s.Id == currentSlot.Id)))
-            .OrderBy(s => s.Date)
-            .ToListAsync();
-
-        ViewBag.Slots = new SelectList(
-            slots.Select(s => new { s.Id, Label = s.Date.ToString("dd.MM.yyyy HH:mm") }),
-            "Id",
-            "Label",
-            currentSlot?.Id
-        );
-
         return View(reservation);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, int newSlotId)
+    public async Task<IActionResult> Edit(int id, DateTime selectedDateTime)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
@@ -170,23 +199,25 @@ public class ReservationsController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var newSlot = await _context.AvailableSlots
-            .FirstOrDefaultAsync(s => s.Id == newSlotId && s.ServiceId == reservation.ServiceId);
-
-        var oldSlot = await _context.AvailableSlots
-            .FirstOrDefaultAsync(s => s.ServiceId == reservation.ServiceId && s.Date == reservation.Date);
-
-        if (newSlot is null || (newSlot.IsBooked && oldSlot?.Id != newSlot.Id))
+        if (selectedDateTime <= DateTime.Now ||
+            selectedDateTime.Hour < OpenHour ||
+            selectedDateTime.Hour > LastSlotHour ||
+            selectedDateTime.Minute != 0)
         {
-            TempData["Error"] = "Wybrany termin nie jest ju¿ dostêpny.";
+            TempData["Error"] = "Wybrana godzina jest nieprawid³owa.";
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        if (oldSlot is not null && oldSlot.Id != newSlot.Id)
-            oldSlot.IsBooked = false;
+        var isTaken = await _context.Reservations
+            .AnyAsync(r => r.Id != reservation.Id && r.Status != "Cancelled" && r.Date == selectedDateTime);
 
-        newSlot.IsBooked = true;
-        reservation.Date = newSlot.Date;
+        if (isTaken)
+        {
+            TempData["Error"] = "Wybrany termin jest ju¿ zajêty.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        reservation.Date = selectedDateTime;
         reservation.Status = "Pending";
 
         await _context.SaveChangesAsync();
@@ -200,8 +231,6 @@ public class ReservationsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(int id)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-
         var reservation = await _context.Reservations.FirstOrDefaultAsync(r => r.Id == id);
         if (reservation is null)
             return NotFound();
@@ -211,17 +240,9 @@ public class ReservationsController : Controller
 
         if (reservation.Status != "Cancelled")
         {
-            var slot = await _context.AvailableSlots
-                .FirstOrDefaultAsync(s => s.ServiceId == reservation.ServiceId && s.Date == reservation.Date);
-
-            if (slot is not null)
-                slot.IsBooked = false;
-
             reservation.Status = "Cancelled";
             await _context.SaveChangesAsync();
         }
-
-        await transaction.CommitAsync();
 
         TempData["Success"] = "Rezerwacja zosta³a anulowana.";
         return RedirectToAction(nameof(Index));
