@@ -1,0 +1,200 @@
+@model IEnumerable<SalonFryzjerski.Models.Reservation>
+    @using SalonFryzjerski.Models
+
+    @{
+    ViewData["Title"] = "Panel administratora";
+    var services = ViewBag.Services as List<Service> ?? new List<Service>();
+    var defaultSlotDate = DateTime.Now.AddDays(1).ToString("yyyy-MM-ddTHH:mm");
+    }
+
+    <h1 class="mb-4">Panel administratora</h1>
+
+    @if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+    @if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-2">
+            <div class="card text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Wszystkie</div>
+                    <div class="fs-4 fw-bold">@ViewBag.TotalCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="card text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Oczekuj¹ce</div>
+                    <div class="fs-4 fw-bold text-warning">@ViewBag.PendingCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="card text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Potwierdzone</div>
+                    <div class="fs-4 fw-bold text-success">@ViewBag.ApprovedCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="card text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Anulowane</div>
+                    <div class="fs-4 fw-bold text-secondary">@ViewBag.CancelledCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="card text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Przychód (potwierdzone)</div>
+                    <div class="fs-4 fw-bold">@(((decimal)ViewBag.EstimatedRevenue).ToString("0.00")) z³</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="h4 mb-3">Rezerwacje klientów</h2>
+    <div class="table-responsive mb-5">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Klient</th>
+                    <th>Us³uga</th>
+                    <th>Termin</th>
+                    <th>Cena</th>
+                    <th>Status</th>
+                    <th class="text-end">Zmiana statusu</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+            {
+                <tr>
+                    <td>@(r.User.FullName ?? r.User.Email)</td>
+                    <td>@r.Service.Name</td>
+                    <td>@r.Date.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@r.Service.Price.ToString("0.00") z³</td>
+                    <td><strong>@r.Status</strong></td>
+                    <td class="text-end">
+                        <form asp-action="SetStatus" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@r.Id" />
+                            <input type="hidden" name="status" value="Approved" />
+                            <button type="submit" class="btn btn-sm btn-success">PotwierdŸ</button>
+                        </form>
+                        <form asp-action="SetStatus" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@r.Id" />
+                            <input type="hidden" name="status" value="Cancelled" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Anuluj</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="row g-4 mb-5">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header fw-bold">Dodaj wolny termin</div>
+                <div class="card-body">
+                    <form asp-action="AddSlot" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label class="form-label">Us³uga</label>
+                            <select name="serviceId" asp-items="ViewBag.ServiceSelect" class="form-select"></select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Data i godzina</label>
+                            <input type="datetime-local" name="date" value="@defaultSlotDate" class="form-control" required />
+                        </div>
+                        <button type="submit" class="btn btn-primary">Dodaj termin</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header fw-bold">Nowa us³uga</div>
+                <div class="card-body">
+                    <form asp-action="CreateService" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-2">
+                            <label class="form-label">Nazwa</label>
+                            <input type="text" name="name" class="form-control" required />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Opis</label>
+                            <input type="text" name="description" class="form-control" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Cena (z³)</label>
+                            <input type="number" step="0.01" min="0.01" name="price" class="form-control" required />
+                        </div>
+                        <button type="submit" class="btn btn-success">Dodaj us³ugê</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="h4 mb-3">Zarz¹dzanie us³ugami</h2>
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+            <thead>
+                <tr>
+                    <th>Nazwa</th>
+                    <th>Opis</th>
+                    <th>Cena (z³)</th>
+                    <th>Wolne sloty</th>
+                    <th class="text-end">Akcje</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in services)
+    {
+        var freeSlots = s.AvailableSlots.Count(x => !x.IsBooked && x.Date >= DateTime.Now);
+        var editFormId = $"edit-service-{s.Id}";
+                <tr>
+                    <td>
+                        <input type="text" name="name" value="@s.Name" form="@editFormId" class="form-control form-control-sm" required />
+                    </td>
+                    <td>
+                        <input type="text" name="description" value="@s.Description" form="@editFormId" class="form-control form-control-sm" required />
+                    </td>
+                    <td style="width: 130px;">
+                        <input type="number" step="0.01" min="0.01" name="price" form="@editFormId"
+                               value="@s.Price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                               class="form-control form-control-sm" required />
+                    </td>
+                    <td>@freeSlots</td>
+                    <td class="text-end text-nowrap">
+                        <form id="@editFormId" asp-action="EditService" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@s.Id" />
+                            <button type="submit" class="btn btn-sm btn-primary">Zapisz</button>
+                        </form>
+                        <form asp-action="DeleteService" method="post" class="d-inline"
+                              onsubmit="return confirm('Usun¹æ tê us³ugê?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@s.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Usuñ</button>
+                        </form>
+                    </td>
+                </tr>
+    }
+            </tbody>
+
+        </table>
+    </div>

@@ -25,17 +25,24 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                        </li>
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Services" asp-action="Index">Usługi</a>
-                            @if (User.Identity?.IsAuthenticated == true)
-{
+                        </li>
+                        @if (User.Identity?.IsAuthenticated == true)
+    {
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Reservations" asp-action="Index">Moje rezerwacje</a>
                         </li>
-}
-                            </li>
-                            </li>
-                        </ul>
+    }
+                        @if (User.IsInRole("Admin"))
+    {
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Index">Panel admina</a>
+                        </li>
+    }
+                    </ul>
+
                     <partial name="_LoginPartial" />
                 </div>
             </div>
